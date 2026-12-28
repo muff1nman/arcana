@@ -125,6 +125,15 @@ A longer line of play has to end up better than a shorter one, or the bot takes 
 - If passing loses the game in a playout, the others must be played past that moment. The first prototype scored them before it, so a losing bot repeated an ability until the engine called a draw.
 - Letting playouts try a free ability once and repeat it if it helped lost 10–66 to N + E. Trying it once is enough to kill Flowstone Hellion or bounce Blinking Spirit.
 
+**What the prototype leaves to decide:**
+
+- **Which bots get it.** Only `ValueMcPolicy::score_pool` was changed, which is the web client's bot. `score_fixed_candidates` in the same bot, and the PIMC, flat Monte Carlo and IS-MCTS bots, still score as before. PIMC is the teacher for the learned values, so changing it changes the training data. Leave it for a separate decision.
+- **Where the uses are remembered.** The test harness kept the count, by card name and step. The bot has to keep it itself. Counting by name makes two copies share one count, as in N. That costs less here, because a dearer use is still allowed.
+- **What the reported score includes.** `rank_actions` feeds the analysis panel's win chances, and `choose_with_score` feeds the recorded training games. Both would come out lower by the cost. Choose by the score with the cost, and report the one without it.
+- **The panel and the bot can disagree.** The panel is a new bot each time it is asked, so it does not know of earlier uses. That only shows after a repeat in the same step.
+- **Decisions with no pass,** such as attacks. The prototype takes the moment from the first option instead, and that choice was not tested by itself.
+- **Playouts that never reach the moment.** The prototype stops them after four times the usual steps plus 20, and scores them where they are.
+
 **A smaller version** adds parts 1, 2 and 4 to E. It also had no loops (528 games on Easy, 33 on Hard) and went 191–161 against N + E, but it still loses the tap combos, 72–108 against N.
 
 ### P: weigh "use this, then do that" as one move
@@ -169,7 +178,7 @@ On Hard, 33 games each: N, N + E and N + D had no loops or draws. E looped in 4 
 
 ### Strength
 
-Bot against bot on Easy, the same deck on both sides, swapping seats. "Other" is a draw or a game stopped for length.
+Bot against bot on Easy, the same deck on both sides, swapping seats. Results are games won and lost, with the first side named in "Match" first. "Other" is a draw or a game stopped for length.
 
 | Match | Decks | Result | Other |
 |---|---|---|---|
@@ -200,6 +209,8 @@ The first three are the tap combos, 72–107 together.
 
 The prototype at three look-ahead lengths, on Easy apart from the Hard row. N, N + E and today's bot kept their usual 15 steps.
 
+A result such as 98–82 is games won and lost, C's wins first: of 180 games, C won 98. An even score means equal strength, and two equal bots often finish that far apart by luck. In the "looped or drawn" rows, 0 is the best result.
+
 | Check | 15 steps | 25 steps | 40 steps |
 |---|---|---|---|
 | Looped or drawn, Easy | 0 of 132 | 0 of 132 | 0 of 132 |
@@ -210,6 +221,7 @@ The prototype at three look-ahead lengths, on Easy apart from the Hard row. N, N
 | Average time per move | 3 ms | 5 ms | 5 ms |
 
 - None of the ordinary-deck or free-ability results is a clear win.
+- One game is missing from the 94–81, a draw or a game stopped for length.
 - The first 90 tap-combo games at 40 steps went 56–34. The next 90, on new seeds, went 49–41.
 - The gain from looking further is uncertain, so the look-ahead of each difficulty should stay as it is.
 - On Hard, moves averaged 82 ms against 77 ms for N + E, and the slowest took 1.5 s against 0.9 s. The build was only partly optimized and the machine was busy, so compare the times with each other only.
@@ -226,8 +238,8 @@ The prototype at three look-ahead lengths, on Easy apart from the Hard row. N, N
 
 ## Next steps
 
-1. Build C on its own branch, and run it against the tests on `test/bot-free-ability-freeze` without N.
-2. Add tests for a loop that gains each time, and for a playout in which passing loses.
+1. Build C on its own branch, for `ValueMcPolicy` only, and run it against the tests on `test/bot-free-ability-freeze` without N.
+2. Add tests for a loop that gains each time, for a playout in which passing loses, and that the reported win chance leaves out the cost.
 3. Measure it on Normal and Hard, and play it in a browser.
 4. If it holds up, merge it in place of N and E. If not, change N's limit to two uses per copy, with a test, and merge N and E.
 5. Consider F as a safety net, whatever else is done.
