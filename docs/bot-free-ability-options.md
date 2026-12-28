@@ -2,7 +2,7 @@
 
 Options for finding 18 of the [2026-12-27 audit](audits/2026-12-27.md), what each was measured to do, and a recommendation. Written 2026-12-27. Nothing here is merged.
 
-**Most promising:** [C](#c-make-every-move-pay-for-itself), a small cost for each move, with every option compared fairly. In a prototype it ended every loop without limiting what the bot is offered, played at least level with N + E, and did not lose the combos E loses. It could replace both N and E. It is not built yet.
+**Most promising:** [C](#c-make-every-move-pay-for-itself), a tiny cost for each move plus three rules that make the comparison fair. In a prototype it ended every loop without limiting what the bot is offered, and played level with N + E and with today's bot. It could replace both N and E. It is not built yet. A [fuller version](#the-fuller-version-of-c) also plays the tap combos well, and can follow later.
 
 **Fallback, ready sooner:** merge [N](#n-limit-what-the-bot-is-offered) and [E](#e-score-using-it-over-the-same-stretch-as-passing) together, after fixing how N counts copies. N ends the loops. E makes the bot play these cards well, except in tap combos.
 
@@ -33,7 +33,7 @@ So the bot is not after what the ability does. It is putting off the opponent's 
 | **N** | Stop offering the ability until the game moves on | Yes | No | Branch `ai/free-ability-no-repeat` |
 | **D** | Credit the draws a playout did not reach | No | No | Prototype |
 | **T** | End every playout at the same point in the game | No | No | Prototype |
-| **C** | Charge a small cost for each move, and compare options fairly | Yes | Yes | Prototype, most promising |
+| **C** | Charge a tiny cost for each move, and compare options fairly | Yes | Yes | Prototype, most promising |
 | **P** | Weigh "use this, then do that" as one move | Not meant to | Not known | Idea |
 | **F** | Let "New game" abandon a stuck bot | Not meant to | Not meant to | Idea |
 
@@ -99,46 +99,57 @@ E gets the same even comparison by fixing only the free ability's own score.
 
 ### C: make every move pay for itself
 
-A longer line of play has to end up better than a shorter one, or the bot takes the shorter one. Five parts:
+A longer line of play has to end up better than a shorter one, or the bot takes the shorter one.
 
-1. **A small cost.** Each spell or ability the bot uses takes 0.003 off the score, about a tenth of a card. Lands and mana abilities are free.
-2. **The cost doubles** each time the bot repeats a free ability in the same step.
-3. **The same moment.** Every option is played out to the point in the game that the pass's own playout reached, however many moves that takes.
-4. **The same luck.** Every option's playouts make the same random choices, so chance is less likely to put a pointless move ahead.
-5. **Sensible playouts.** Playouts skip free abilities, as in B. When they use any other ability, they try each target and keep the one that leaves its user best off.
+**The cost.** Each spell or ability the bot uses takes 0.00001 off the score. That is only enough to break ties. Lands and mana abilities are free, and repeats cost no more than first uses.
 
-- **For:** no loops or draws in the surveys, on Easy or Hard, with no limit on what is offered. The bot itself stops wanting to repeat, so code that asks it directly could be covered too, which N does not do.
-- **For, combos:** it does not lose the tap combos. The setup is worth something once the playout that follows it aims well.
-- **Against:** it changes how every move is scored, not only free abilities. Six ordinary decks showed no harm.
-- **Against:** only the doubling cost stops a loop that gains something each time. The bot has to remember its uses in the current step.
+**Three rules make the comparison fair:**
 
-**The parts depend on each other.** These were measured on earlier builds, not by removing one part from the final one:
+1. **The same moment.** Every option is played out to the point in the game that the pass's own playout reached, however many moves that takes.
+2. **The same luck.** Every option's playouts make the same random choices, so chance is less likely to put a pointless move ahead.
+3. **No free abilities inside playouts,** as in B. The bot can still choose one as its real move.
 
-- The cost alone barely helped: 66 of 132 games looped at 0.003. At 0.03, a whole card, none looped but 2 were drawn.
-- Without the same moment, 17 games looped and 21 were drawn.
-- Without the same luck, 4 looped. Without the cost, 30 did. Both used a different playout rule.
-- With a flat cost, Nomads en-Kor on Task Force got stuck in 20 of 20 games in the E version below, because each use adds +0/+3.
-- With random targets, looking further ahead did not help the tap combos: 38–52 at 40 steps.
+What it does:
 
-**Two traps for whoever builds it:**
+- **For:** no loops or draws in the surveys, on Easy or Hard, with no limit on what is offered. The bot itself stops wanting to repeat, so code that asks it directly is covered too, which N does not do.
+- **For:** one score serves everywhere. The cost is too small to show in the analysis panel's win chances, about 0.001 of a percentage point a move, so the bot's pick is always the panel's top move.
+- **Against:** it changes how every move is scored, not only free abilities. Six ordinary decks showed no harm (72–72).
+- **Against:** a loop that gains something each time can still hang the game, because each use pays for itself. The one seen was Nomads en-Kor with Task Force.
+- **Against:** in a playout, the bot does not foresee either player using a free ability later.
+- **Not clear:** the tap combos. It went 27–33 against N, too few games to tell.
 
-- If passing loses the game in a playout, the others must be played past that moment. The first prototype scored them before it, so a losing bot repeated an ability until the engine called a draw.
-- Letting playouts try a free ability once and repeat it if it helped lost 10–66 to N + E. Trying it once is enough to kill Flowstone Hellion or bounce Blinking Spirit.
+**All of it is needed.** Each row leaves one thing out. Easy, without the en-Kor cards:
 
-**What the prototype leaves to decide:**
+| Version | Looped | Drawn |
+|---|---|---|
+| Today | 46 of 108 | 4 |
+| The cost alone | 46 of 108 | 4 |
+| **The cost and all three rules** | **0 of 324** | **0** |
+| Without the cost | 16 of 108 | 4 |
+| Without the same moment | 7 of 108 | 14 |
+| Without the same luck | 0 of 324 | 0 |
+| Without skipping free abilities | 31 of 108 | 0 |
 
-- **Which bots get it.** Only `ValueMcPolicy::score_pool` was changed, which is the web client's bot. `score_fixed_candidates` in the same bot, and the PIMC, flat Monte Carlo and IS-MCTS bots, still score as before. PIMC is the teacher for the learned values, so changing it changes the training data. Leave it for a separate decision.
-- **Where the uses are remembered.** The test harness kept the count, by card name and step. The bot has to keep it itself. Counting by name makes two copies share one count, as in N. That costs less here, because a dearer use is still allowed.
-- **What the reported score includes.** `rank_actions` feeds the analysis panel's win chances, and `choose_with_score` feeds the recorded training games. Both would come out lower by the cost. Choose by the score with the cost, and report the one without it.
-- **The panel and the bot can disagree.** The panel is a new bot each time it is asked, so it does not know of earlier uses. That only shows after a repeat in the same step.
-- **Decisions with no pass,** such as attacks. The prototype takes the moment from the first option instead, and that choice was not tested by itself.
-- **Playouts that never reach the moment.** The prototype stops them after four times the usual steps plus 20, and scores them where they are.
+The same luck is the closest call. Without it, 1 of 27 games looped on Hard, and 30 of 160 games against N + E were drawn or got stuck. With it, none did.
 
-**A smaller version** adds parts 1, 2 and 4 to E. It also had no loops (528 games on Easy, 33 on Hard) and went 191–161 against N + E, but it still loses the tap combos, 72–108 against N.
+**A trap for whoever builds it.** If passing loses the game in a playout, the others must be played past that moment, and every comparison must reach at least one new moment. The first prototype scored the others before the loss, so a losing bot repeated an ability until the engine called a draw.
+
+**Two cases the prototype settled by simple choices,** neither tested by itself. When there is no pass, as with attacks, the moment comes from the first option instead. A playout that never reaches the moment stops after four times the usual steps plus 20, and is scored where it is.
+
+**Which bots get it.** Only `ValueMcPolicy::score_pool` should change, which is the web client's bot. The same bot is also used in deck evaluation, benchmarks and some training games, so those change with it. `score_fixed_candidates`, and the PIMC, flat Monte Carlo and IS-MCTS bots, stay as they are. PIMC is the teacher for the learned values, so changing it is a separate decision.
+
+#### The fuller version of C
+
+Tested first, and left out for now to keep the change small:
+
+- **Sensible targets.** When a playout uses an ability, it tries each target and keeps the one that leaves its user best off. This is what helps the tap combos: 46–44 against N, where random targets went 36–54 on the same games. Looking further ahead without it did not help (38–52 at 40 steps).
+- **A cost that doubles** with each repeat of a free ability in the same step, starting from 0.003. It stops loops that gain each time. The bot has to remember its uses in the current step, and a cost that large has to be kept out of the reported scores.
+- **A softer rule than 3.** A playout first tries a free ability on a copy of the game, and keeps it only if its user's score went up. It looped once in 528 games, with Nomads en-Kor, and was no stronger in a small test. A cruder form, trying it once and repeating it if it helped, lost 10–66 to N + E: once is enough to kill Flowstone Hellion or bounce Blinking Spirit.
+- **Extra combats.** They make the phase go backwards, which could end a comparison early. The prototype ignores this.
 
 ### P: weigh "use this, then do that" as one move
 
-Add pairs such as "untap the creature, then use its tap ability" to the moves the bot compares. `arcana-ai/src/plays.rs` already does this for tapping lands and then casting. This is aimed at the combos E loses. C no longer needs it for that.
+Add pairs such as "untap the creature, then use its tap ability" to the moves the bot compares. `arcana-ai/src/plays.rs` already does this for tapping lands and then casting. This is aimed at the combos E loses. The fuller version of C may make it unnecessary.
 
 - **For:** it would let the bot see a setup without bringing back endless repeats.
 - **Against:** it is the most work. Today's plans need the bot to keep the decision throughout, but here the ability has to resolve in between, with the opponent able to respond. More candidates also means more time per decision, or fewer other moves considered.
@@ -207,9 +218,21 @@ The first three are the tap combos, 72–107 together.
 
 ### Option C
 
-The prototype at three look-ahead lengths, on Easy apart from the Hard row. N, N + E and today's bot kept their usual 15 steps.
-
 A result such as 98–82 is games won and lost, C's wins first: of 180 games, C won 98. An even score means equal strength, and two equal bots often finish that far apart by luck. In the "looped or drawn" rows, 0 is the best result.
+
+The version to build first, at each difficulty's usual look-ahead, without the en-Kor cards:
+
+| Check | Result |
+|---|---|
+| Looped or drawn, Easy | 0 of 324 |
+| Looped or drawn, Hard | 0 of 27 |
+| Against N + E, 16 free-ability cards | 87–73 |
+| Against today, 6 ordinary decks | 72–72 |
+| Against N, 3 tap-combo decks | 27–33 |
+| Average time per move, Easy | 2 ms, against 3 ms today |
+| Average time per move, Hard | 52 ms |
+
+The fuller version at three look-ahead lengths, with the en-Kor cards included. It is on Easy apart from the Hard row. N, N + E and today's bot kept their usual 15 steps.
 
 | Check | 15 steps | 25 steps | 40 steps |
 |---|---|---|---|
@@ -231,15 +254,16 @@ A result such as 98–82 is games won and lost, C's wins first: of 180 games, C 
 - **Mostly Easy.** On Normal, only N + E against N was tried, with 12 games per combo deck. The tap combos split 6–6 each, too few to tell.
 - **The decks are built around the cards,** so they show far more free abilities than a usual game.
 - **C was not tried on Normal,** and its strength on Hard was not measured.
-- **C was hardly tried on a loop that gains each time.** The final version played 8 games with Nomads en-Kor and Task Force, none of them stuck.
+- **The six en-Kor cards do not work as printed.** Two do nothing, and four move all damage for the rest of the turn (see the [audit](audits/2026-12-27.md)). Every table includes them unless it says otherwise. Leave them out of new measurements until they are fixed.
 - **Nothing was tried in a browser.**
 - **Nature's Chosen is stronger here than the real card.** Its untap should work only once each turn, and the card's code leaves that out. That inflates its combo result.
 - The `arcana-ai`, `arcana-web` and `arcana-cli` tests pass with N alone and with N + E. With E alone, only the `arcana-ai` tests were run.
 
 ## Next steps
 
-1. Build C on its own branch, for `ValueMcPolicy` only, and run it against the tests on `test/bot-free-ability-freeze` without N.
-2. Add tests for a loop that gains each time, for a playout in which passing loses, and that the reported win chance leaves out the cost.
-3. Measure it on Normal and Hard, and play it in a browser.
+1. Build C on `ai/move-cost`: the cost and the three rules, for `ValueMcPolicy` only. That branch starts from `test/bot-free-ability-freeze` and is still empty.
+2. Run it against the freeze tests without N. Add tests that an ability that does nothing never beats a pass, that a losing bot does not repeat its way to a draw, and that the panel's top move is the bot's pick.
+3. Measure it on Easy, Normal and Hard without the en-Kor cards, and play it in a browser.
 4. If it holds up, merge it in place of N and E. If not, change N's limit to two uses per copy, with a test, and merge N and E.
-5. Consider F as a safety net, whatever else is done.
+5. Then consider sensible targets, for the tap combos, and the doubling cost, if a loop that gains each time turns up in play.
+6. Consider F as a safety net, whatever else is done.
