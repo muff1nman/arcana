@@ -2,7 +2,9 @@
 
 Options for finding 18 of the [2026-12-27 audit](audits/2026-12-27.md), what each was measured to do, and a recommendation. Written 2026-12-27. Nothing here is merged.
 
-**Recommendation:** merge [N](#n-limit-what-the-bot-is-offered) and [E](#e-score-using-it-over-the-same-stretch-as-passing) together, after fixing how N counts copies. Then build [P](#p-weigh-use-this-then-do-that-as-one-move) to win back the combos E loses. N ends the loops. E makes the bot play these cards well.
+**Most promising:** [C](#c-make-every-move-pay-for-itself), a small cost for each move, with every option compared fairly. In a prototype it ended every loop without limiting what the bot is offered, played at least level with N + E, and did not lose the combos E loses. It could replace both N and E. It is not built yet.
+
+**Fallback, ready sooner:** merge [N](#n-limit-what-the-bot-is-offered) and [E](#e-score-using-it-over-the-same-stretch-as-passing) together, after fixing how N counts copies. N ends the loops. E makes the bot play these cards well, except in tap combos.
 
 ## The problem
 
@@ -31,6 +33,7 @@ So the bot is not after what the ability does. It is putting off the opponent's 
 | **N** | Stop offering the ability until the game moves on | Yes | No | Branch `ai/free-ability-no-repeat` |
 | **D** | Credit the draws a playout did not reach | No | No | Prototype |
 | **T** | End every playout at the same point in the game | No | No | Prototype |
+| **C** | Charge a small cost for each move, and compare options fairly | Yes | Yes | Prototype, most promising |
 | **P** | Weigh "use this, then do that" as one move | Not meant to | Not known | Idea |
 | **F** | Let "New game" abandon a stuck bot | Not meant to | Not meant to | Idea |
 
@@ -58,7 +61,7 @@ Allowing one or two uses per turn in playouts instead of none lost most of the g
 
 B, plus a change to how the free ability itself is scored: used, resolved, then passed after, with none of those steps counted. An ability that does nothing then scores exactly what passing does, and a tie goes to passing.
 
-- **For:** it removes the reason for most loops, and together with N it gave the best play of anything tried.
+- **For:** it removes the reason for most loops, and together with N it gave the best play of anything tried before C.
 - **Against, combos:** the bot no longer sees a free ability as a setup for something else. It lost 72–107 with decks where one readies a creature's tap ability (about a 1% chance of a gap that size by luck).
 - **Against, loops:** 11 of 132 games still looped on Easy, and 4 of 33 on Hard. With few playouts and many targets, chance can still put a use ahead of a pass.
 
@@ -94,9 +97,39 @@ The general form of D: stop each playout at the start of the same later turn, in
 
 E gets the same even comparison by fixing only the free ability's own score.
 
+### C: make every move pay for itself
+
+A longer line of play has to end up better than a shorter one, or the bot takes the shorter one. Five parts:
+
+1. **A small cost.** Each spell or ability the bot uses takes 0.003 off the score, about a tenth of a card. Lands and mana abilities are free.
+2. **The cost doubles** each time the bot repeats a free ability in the same step.
+3. **The same moment.** Every option is played out to the point in the game that the pass's own playout reached, however many moves that takes.
+4. **The same luck.** Every option's playouts make the same random choices, so chance is less likely to put a pointless move ahead.
+5. **Sensible playouts.** Playouts skip free abilities, as in B. When they use any other ability, they try each target and keep the one that leaves its user best off.
+
+- **For:** no loops or draws in the surveys, on Easy or Hard, with no limit on what is offered. The bot itself stops wanting to repeat, so code that asks it directly could be covered too, which N does not do.
+- **For, combos:** it does not lose the tap combos. The setup is worth something once the playout that follows it aims well.
+- **Against:** it changes how every move is scored, not only free abilities. Six ordinary decks showed no harm.
+- **Against:** only the doubling cost stops a loop that gains something each time. The bot has to remember its uses in the current step.
+
+**The parts depend on each other.** These were measured on earlier builds, not by removing one part from the final one:
+
+- The cost alone barely helped: 66 of 132 games looped at 0.003. At 0.03, a whole card, none looped but 2 were drawn.
+- Without the same moment, 17 games looped and 21 were drawn.
+- Without the same luck, 4 looped. Without the cost, 30 did. Both used a different playout rule.
+- With a flat cost, Nomads en-Kor on Task Force got stuck in 20 of 20 games in the E version below, because each use adds +0/+3.
+- With random targets, looking further ahead did not help the tap combos: 38–52 at 40 steps.
+
+**Two traps for whoever builds it:**
+
+- If passing loses the game in a playout, the others must be played past that moment. The first prototype scored them before it, so a losing bot repeated an ability until the engine called a draw.
+- Letting playouts try a free ability once and repeat it if it helped lost 10–66 to N + E. Trying it once is enough to kill Flowstone Hellion or bounce Blinking Spirit.
+
+**A smaller version** adds parts 1, 2 and 4 to E. It also had no loops (528 games on Easy, 33 on Hard) and went 191–161 against N + E, but it still loses the tap combos, 72–108 against N.
+
 ### P: weigh "use this, then do that" as one move
 
-Add pairs such as "untap the creature, then use its tap ability" to the moves the bot compares. `arcana-ai/src/plays.rs` already does this for tapping lands and then casting. This is aimed at the combos E loses.
+Add pairs such as "untap the creature, then use its tap ability" to the moves the bot compares. `arcana-ai/src/plays.rs` already does this for tapping lands and then casting. This is aimed at the combos E loses. C no longer needs it for that.
 
 - **For:** it would let the bot see a setup without bringing back endless repeats.
 - **Against:** it is the most work. Today's plans need the bot to keep the decision throughout, but here the ability has to resolve in between, with the opponent able to respond. More candidates also means more time per decision, or fewer other moves considered.
@@ -163,17 +196,38 @@ The combo decks in the second row, N + E against N, 60 games each:
 
 The first three are the tap combos, 72–107 together.
 
+### Option C
+
+The prototype at three look-ahead lengths, on Easy apart from the Hard row. N, N + E and today's bot kept their usual 15 steps.
+
+| Check | 15 steps | 25 steps | 40 steps |
+|---|---|---|---|
+| Looped or drawn, Easy | 0 of 132 | 0 of 132 | 0 of 132 |
+| Looped or drawn, Hard | not run | not run | 0 of 33 |
+| Against today, 6 ordinary decks | 98–82 | 96–84 | 87–93 |
+| Against N + E, 22 free-ability cards | 96–80 | 94–81 | 96–80 |
+| Against N, 3 tap-combo decks | 46–44 | 100–80 | 105–75 |
+| Average time per move | 3 ms | 5 ms | 5 ms |
+
+- None of the ordinary-deck or free-ability results is a clear win.
+- The first 90 tap-combo games at 40 steps went 56–34. The next 90, on new seeds, went 49–41.
+- The gain from looking further is uncertain, so the look-ahead of each difficulty should stay as it is.
+- On Hard, moves averaged 82 ms against 77 ms for N + E, and the slowest took 1.5 s against 0.9 s. The build was only partly optimized and the machine was busy, so compare the times with each other only.
+
 ## Limits of these results
 
 - **Mostly Easy.** On Normal, only N + E against N was tried, with 12 games per combo deck. The tap combos split 6–6 each, too few to tell.
 - **The decks are built around the cards,** so they show far more free abilities than a usual game.
+- **C was not tried on Normal,** and its strength on Hard was not measured.
+- **C was hardly tried on a loop that gains each time.** The final version played 8 games with Nomads en-Kor and Task Force, none of them stuck.
 - **Nothing was tried in a browser.**
 - **Nature's Chosen is stronger here than the real card.** Its untap should work only once each turn, and the card's code leaves that out. That inflates its combo result.
 - The `arcana-ai`, `arcana-web` and `arcana-cli` tests pass with N alone and with N + E. With E alone, only the `arcana-ai` tests were run.
 
 ## Next steps
 
-1. Change N's limit to two uses per copy, with a test.
-2. Merge N and E.
-3. Build P, and check it against the three tap-combo decks.
-4. Consider F as a safety net, whatever else is done.
+1. Build C on its own branch, and run it against the tests on `test/bot-free-ability-freeze` without N.
+2. Add tests for a loop that gains each time, and for a playout in which passing loses.
+3. Measure it on Normal and Hard, and play it in a browser.
+4. If it holds up, merge it in place of N and E. If not, change N's limit to two uses per copy, with a test, and merge N and E.
+5. Consider F as a safety net, whatever else is done.
